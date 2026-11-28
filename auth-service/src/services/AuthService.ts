@@ -2,7 +2,9 @@ import { AppError } from "../errors/AppError.js";
 import { EmailAlreadyRegisteredError } from "../errors/EmailAlreadyRegisteredError.js";
 import type { LoginDTO } from "../dtos/LoginDTO.js";
 import type { RegisterDTO } from "../dtos/RegisterDTO.js";
+import type { AuthDomainEvent } from "../models/AuthDomainEvent.js";
 import { toPublicUser, type PublicUser } from "../models/User.js";
+import type { IEventBus } from "../observers/IEventBus.js";
 import type { IUserRepository } from "../repositories/IUserRepository.js";
 import type { IPasswordHasher } from "./IPasswordHasher.js";
 import type { ITokenService } from "./ITokenService.js";
@@ -15,6 +17,7 @@ export class AuthService {
     private readonly users: IUserRepository,
     private readonly passwordHasher: IPasswordHasher,
     private readonly tokenService: ITokenService,
+    private readonly events: IEventBus<AuthDomainEvent>,
   ) {}
 
   async register({ name, email, password }: RegisterDTO): Promise<PublicUser> {
@@ -24,6 +27,15 @@ export class AuthService {
 
     const passwordHash = await this.passwordHasher.hash(password);
     const user = await this.users.create({ name, email, passwordHash });
+
+    // Observer: o AuthService só avisa; quem reage (auditoria, fila) é decidido no server.ts
+    await this.events.notify({
+      type: "REGISTERED",
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      occurredAt: new Date(),
+    });
 
     return toPublicUser(user);
   }
@@ -39,6 +51,8 @@ export class AuthService {
     }
 
     const token = this.tokenService.sign({ userId: user.id, email: user.email });
+    await this.events.notify({ type: "LOGGED_IN", userId: user.id, occurredAt: new Date() });
+
     return { token };
   }
 

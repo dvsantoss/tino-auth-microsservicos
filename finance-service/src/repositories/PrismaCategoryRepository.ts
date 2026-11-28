@@ -12,4 +12,11 @@ export class PrismaCategoryRepository implements ICategoryRepository {
   create(userId: string, data: CreateCategoryDTO) {
     return this.prisma.category.create({ data: { ...data, userId } });
   }
+
+  async createManySkippingDuplicates(userId: string, categories: readonly CreateCategoryDTO[]) {
+    await this.prisma.category.createMany({
+      data: categories.map((category) => ({ ...category, userId })),
+      skipDuplicates: true,
+    });
+  }
 }

@@ -28,9 +28,9 @@ As portas podem ser alteradas em `.env`. As bases usam volumes Docker para persi
 
 ## Usar a coleção do Postman
 
-Importe [`postman/tino-auth-microsservicos.postman_collection.json`](postman/tino-auth-microsservicos.postman_collection.json) no Postman. A coleção contém cadastro, login, `/auth/me`, contas, categorias e `/health` dos dois serviços.
+Importe [`postman/tino-auth-microsservicos.postman_collection.json`](postman/tino-auth-microsservicos.postman_collection.json) no Postman. A coleção contém cadastro, login, `/auth/me`, contas, categorias e `/health` dos dois serviços, além das requisições de Bruno e Carla usadas na demonstração e dos casos de erro do Auth (409 e 401).
 
-1. Envie **Cadastrar Ana**. Para repetir o cadastro, mude o e-mail; e-mail já cadastrado retorna 409.
+1. Envie **Cadastrar Ana**. Para repetir o cadastro, mude o e-mail; e-mail já cadastrado retorna 409 (veja **Cadastrar Ana de novo — 409**).
 2. Envie **Login Ana — salvar token**. O script dessa requisição guarda o JWT na variável `token` da coleção. Se mudar o e-mail ou a senha do cadastro, altere também o corpo do login.
 3. Envie **Listar categorias**. O processamento do evento é assíncrono; se a resposta vier vazia logo após o cadastro, repita após alguns segundos. Você deve ver as oito categorias padrão.
 4. Envie **Criar conta — salvar account_id** e depois **Atualizar conta**. `initialBalance` é um inteiro em centavos: `12500` representa R$ 125,00.
@@ -46,9 +46,9 @@ Para verificar automaticamente todo o roteiro em um projeto Compose isolado, exe
 1. Execute `docker compose up --build` e confirme os cinco contêineres. Abra `http://localhost:3001/health` e `http://localhost:3002/health`; ambos respondem `{ "status": "ok" }`.
 2. No Postman, cadastre **Ana** e faça login. Envie **Listar categorias** até aparecerem as oito categorias padrão. Crie uma conta e confira **Listar contas**.
 3. Execute `docker compose stop finance-service`.
-4. Cadastre **Bruno** e **Carla** pelo Auth (troque `name` e `email` no corpo de **Cadastrar Ana**, mantendo uma senha de pelo menos oito caracteres). Os dois cadastros devem responder 201 mesmo com o Finance parado.
+4. Envie **Cadastrar Bruno** e **Cadastrar Carla**. Os dois cadastros devem responder 201 mesmo com o Finance parado.
 5. No painel RabbitMQ, abra **Queues and Streams** → `finance.user-registered`. O campo **Ready** deve mostrar duas mensagens aguardando processamento. As credenciais são `RABBITMQ_USER` e `RABBITMQ_PASSWORD` do `.env`.
-6. Execute `docker compose start finance-service`. Aguarde a fila voltar a **Ready: 0**. Faça login como Bruno (troque o e-mail no corpo de **Login Ana — salvar token**) e consulte **Listar categorias**: as oito categorias dele devem aparecer. Refaça o login da Ana para restaurar o token dela na coleção.
+6. Execute `docker compose start finance-service`. Aguarde a fila voltar a **Ready: 0**. Envie **Login Bruno — salvar token** e consulte **Listar categorias**: as oito categorias dele devem aparecer. Refaça o login da Ana para restaurar o token dela na coleção.
 7. Execute `docker compose stop auth-service`. Com o token ainda válido da Ana, **Listar contas** no Finance continua respondendo. Isso mostra que o Finance valida o JWT sem chamar o Auth.
 8. Altere a variável `token` para `invalido` e envie **Listar contas**: a resposta é 401. Um token expirado também recebe 401. A validade do JWT é de uma hora.
 

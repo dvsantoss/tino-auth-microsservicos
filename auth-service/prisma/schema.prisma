@@ -1,6 +1,10 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+
+  // Fixa ESM com imports ".js", sem depender de o tsconfig existir na hora do generate
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {

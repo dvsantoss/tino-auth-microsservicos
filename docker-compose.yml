@@ -1,0 +1,85 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Defina RABBITMQ_USER no .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD no .env}
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+
+  auth-db:
+    image: postgres:17-alpine
+    ports:
+      - "${AUTH_DB_PORT:-5433}:5432"
+    environment:
+      POSTGRES_USER: ${AUTH_DB_USER:?Defina AUTH_DB_USER no .env}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Defina AUTH_DB_PASSWORD no .env}
+      POSTGRES_DB: ${AUTH_DB_NAME:?Defina AUTH_DB_NAME no .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+
+  finance-db:
+    image: postgres:17-alpine
+    ports:
+      - "${FINANCE_DB_PORT:-5434}:5432"
+    environment:
+      POSTGRES_USER: ${FINANCE_DB_USER:?Defina FINANCE_DB_USER no .env}
+      POSTGRES_PASSWORD: ${FINANCE_DB_PASSWORD:?Defina FINANCE_DB_PASSWORD no .env}
+      POSTGRES_DB: ${FINANCE_DB_NAME:?Defina FINANCE_DB_NAME no .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - finance-db-data:/var/lib/postgresql/data
+
+  auth-service:
+    build: ./auth-service
+    ports:
+      - "${AUTH_PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DATABASE_URL: postgresql://${AUTH_DB_USER:?Defina AUTH_DB_USER no .env}:${AUTH_DB_PASSWORD:?Defina AUTH_DB_PASSWORD no .env}@auth-db:5432/${AUTH_DB_NAME:?Defina AUTH_DB_NAME no .env}?schema=public
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?Defina RABBITMQ_USER no .env}:${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD no .env}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  finance-service:
+    build: ./finance-service
+    ports:
+      - "${FINANCE_PORT:-3002}:3002"
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+      DATABASE_URL: postgresql://${FINANCE_DB_USER:?Defina FINANCE_DB_USER no .env}:${FINANCE_DB_PASSWORD:?Defina FINANCE_DB_PASSWORD no .env}@finance-db:5432/${FINANCE_DB_NAME:?Defina FINANCE_DB_NAME no .env}?schema=public
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?Defina RABBITMQ_USER no .env}:${RABBITMQ_PASSWORD:?Defina RABBITMQ_PASSWORD no .env}@rabbitmq:5672
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+    depends_on:
+      finance-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  rabbitmq-data:
+  auth-db-data:
+  finance-db-data:

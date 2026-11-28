@@ -56,10 +56,8 @@ app.use((_req, res) => {
 });
 app.use(errorHandler);
 
-// Sem RabbitMQ o serviço sobe mesmo assim: só a publicação na fila falha
-await publisher.connect().catch((error) => {
-  console.error("[RabbitMQ] Não foi possível conectar:", error.message);
-});
+// Conecta em segundo plano: a API sobe mesmo sem RabbitMQ e a conexão chega quando ele subir
+void publisher.connect();
 
 app.listen(port, () => {
   console.log(`auth-service rodando na porta ${port}`);

@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.js";
 import { createApp } from "./app.js";
+import { UserRegisteredConsumer } from "./consumers/UserRegisteredConsumer.js";
 import { AccountController } from "./controllers/AccountController.js";
 import { CategoryController } from "./controllers/CategoryController.js";
 import { PrismaAccountRepository } from "./repositories/PrismaAccountRepository.js";
@@ -18,15 +19,23 @@ const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: data
 const accountRepository = new PrismaAccountRepository(prisma);
 const categoryRepository = new PrismaCategoryRepository(prisma);
 const accountController = new AccountController(new AccountService(accountRepository));
-const categoryController = new CategoryController(new CategoryService(categoryRepository));
+const categoryService = new CategoryService(categoryRepository);
+const categoryController = new CategoryController(categoryService);
 const app = createApp(accountController, categoryController, jwtSecret);
+const rabbitmqUrl = process.env.RABBITMQ_URL;
+if (!rabbitmqUrl) throw new Error("RABBITMQ_URL é obrigatória.");
+const consumer = new UserRegisteredConsumer(rabbitmqUrl, categoryService);
+await consumer.start();
 
 const port = Number(process.env.PORT ?? 3002);
 const server = app.listen(port, () => console.log(`Finance service ouvindo na porta ${port}.`));
 
 function shutdown() {
   server.close(() => {
-    void prisma.$disconnect().finally(() => process.exit(0));
+    void consumer.stop()
+      .catch((error) => console.error("[RabbitMQ] Erro ao encerrar o consumidor:", error))
+      .then(() => prisma.$disconnect())
+      .finally(() => process.exit(0));
   });
 }
 

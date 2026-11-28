@@ -1,6 +1,7 @@
 import type { IEventBus } from "./IEventBus.js";
 import type { IObserver } from "./IObserver.js";
 
+// Observer: guarda os inscritos e avisa todos a cada evento
 export class EventBus<TEvent> implements IEventBus<TEvent> {
   private readonly observers: IObserver<TEvent>[] = [];
 
